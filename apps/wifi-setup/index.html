@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encoder WiFi Setup</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --muted:#6b6962; --line:#dcd9d1; --accent:#1f6fd1; --ok:#1f8a4c; --bad:#c8372d; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg:#161614; --card:#22211f; --ink:#ecebe6; --muted:#a3a097; --line:#3a3935; --accent:#5aa2ff; --ok:#4cc27e; --bad:#ff6b5e; } }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  label { display:block; font-weight:600; margin:10px 0 4px; }
+  input { width:100%; box-sizing:border-box; font:15px inherit; padding:8px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); }
+  button { font:15px inherit; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; margin:10px 8px 0 0; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.45; cursor:default; }
+  #state { font-weight:600; } #state.ok { color:var(--ok); } #state.bad { color:var(--bad); }
+  .show { font-weight:400; display:flex; gap:6px; align-items:center; margin-top:6px; color:var(--muted); font-size:13px; }
+  .show input { width:auto; }
+  .small { color:var(--muted); font-size:13px; margin-top:8px; }
+  .net { display:flex; justify-content:space-between; width:100%; text-align:left; margin:6px 0 0; }
+  .net span { color:var(--muted); font-size:13px; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px; height:220px; overflow:auto;
+        font:12px ui-monospace, Menlo, monospace; white-space:pre-wrap; margin:0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Encoder board WiFi</h1>
+  <p class="sub">Plug one board in by USB, connect, and give it the network. It remembers it after power-off.
+    2.4 GHz networks with a plain password only (a phone hotspot or home router, not eduroam).</p>
+
+  <div class="card">
+    <button class="primary" id="connect">Connect to board</button>
+    <button id="disconnect" disabled>Disconnect</button>
+    <p id="state">Not connected.</p>
+  </div>
+
+  <div class="card">
+    <b>Networks the board can hear</b>
+    <button id="scan" disabled>Find networks</button>
+    <div id="nets" class="small">Only 2.4 GHz networks show up. If yours isn't in the list, the board can't hear it (5 GHz only, or too far).</div>
+  </div>
+
+  <div class="card">
+    <label for="ssid">Network name</label>
+    <input id="ssid" autocomplete="off" spellcheck="false">
+    <label for="pw">Password</label>
+    <input id="pw" type="password" autocomplete="off">
+    <label class="show"><input type="checkbox" id="showpw"> show password</label>
+    <button class="primary" id="save" disabled>Save and connect</button>
+    <button id="status" disabled>Check</button>
+    <button id="forget" disabled>Forget network</button>
+  </div>
+
+  <pre id="log"></pre>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let port, reader, writer, buf = "";
+const log = t => { const l = $("log"); l.textContent = (l.textContent + t).slice(-20000); l.scrollTop = l.scrollHeight; };
+const setState = (t, cls = "") => { $("state").textContent = t; $("state").className = cls; };
+const enable = on => ["save", "status", "forget", "disconnect", "scan"].forEach(i => $(i).disabled = !on);
+let nets = [], poll = null, connected = false, lastReason = "";
+const bars = r => r > -60 ? "strong" : r > -72 ? "good" : r > -80 ? "weak" : "very weak";
+
+function showNets(n) {
+  const box = $("nets");
+  box.innerHTML = "";
+  if (!n) { box.textContent = "The board hears no 2.4 GHz networks at all. Move it closer to the router, or turn on 2.4 GHz there."; return; }
+  const best = {};  // one row per name, strongest first
+  for (const x of nets) if (x.ssid && (!best[x.ssid] || x.rssi > best[x.ssid].rssi)) best[x.ssid] = x;
+  for (const x of Object.values(best).sort((a, b) => b.rssi - a.rssi)) {
+    const b = document.createElement("button");
+    b.className = "net";
+    b.innerHTML = `<b></b><span>${bars(x.rssi)} (${x.rssi} dBm) · ${x.enc}</span>`;
+    b.firstChild.textContent = x.ssid;
+    b.onclick = () => { $("ssid").value = x.ssid; $("pw").focus(); };
+    box.append(b);
+  }
+  const p = document.createElement("div");
+  p.textContent = "Click one to use it. Not in the list = the board can't hear it.";
+  box.append(p);
+}
+
+$("showpw").onchange = e => $("pw").type = e.target.checked ? "text" : "password";
+
+async function send(line) {
+  await writer.write(new TextEncoder().encode(line + "\n"));
+  log("> " + (line.startsWith("pass") ? "pass ••••••" : line) + "\n");  // never show the password in the log
+}
+
+function onLine(line) {
+  let m;
+  if (/^WIFI (connected|up)/.test(line)) { connected = true; clearInterval(poll); }
+  if ((m = line.match(/^WIFI trying "(.*)": (.*)/)) && m[2] !== "still trying") lastReason = m[2];
+  if ((m = line.match(/^leader encoder node, board (\w+)/))) setState(`Connected to board ${m[1]}.`);
+  else if ((m = line.match(/^WIFI connected to "(.*)" ip (\S+)/))) setState(`On WiFi "${m[1]}" at ${m[2]}. Done: it will send angles whenever it has power.`, "ok");
+  else if ((m = line.match(/^WIFI up: (\S+)/))) setState(`On WiFi at ${m[1]}. Done: it will send angles whenever it has power.`, "ok");
+  else if ((m = line.match(/^WIFI trying "(.*)": (.*)/))) setState(`Not connected to "${m[1]}": ${m[2]}.`, m[2] === "still trying" ? "" : "bad");
+  else if (line === "SCAN start") { nets = []; $("nets").textContent = "Looking (a few seconds)…"; }
+  else if ((m = line.match(/^NET (-?\d+) (\d+) (\S+) (.*)$/))) nets.push({ rssi: +m[1], ch: +m[2], enc: m[3], ssid: m[4] });
+  else if ((m = line.match(/^SCAN done (-?\d+)/))) showNets(+m[1]);
+  else if (line.startsWith("WIFI none saved")) setState("No network saved yet.");
+  else if (line.startsWith("ERR")) setState(line.slice(4), "bad");
+}
+
+async function readLoop() {
+  const dec = new TextDecoder();
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value);
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).replace(/\r$/, "");
+        buf = buf.slice(i + 1);
+        if (!/^enc |rssi=|^no-wifi/.test(line)) log(line + "\n");  // skip the angle lines, 20 a second
+        onLine(line);
+      }
+    }
+  } catch (e) { log("\n[read stopped: " + e.message + "]\n"); }
+}
+
+$("connect").onclick = async () => {
+  if (!("serial" in navigator)) return setState("This browser has no Web Serial. Use Chrome, Arc or Edge.", "bad");
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+  } catch (e) {
+    return setState(e.name === "NetworkError" ? "Port busy: close other serial monitors or viewer tabs first." : "Not connected: " + e.message, "bad");
+  }
+  reader = port.readable.getReader();
+  writer = port.writable.getWriter();
+  enable(true);
+  $("connect").disabled = true;
+  setState("Connected. Asking the board…");
+  readLoop();
+  setTimeout(() => send("status"), 300);
+  setTimeout(() => send("scan"), 800);
+};
+
+$("disconnect").onclick = async () => {
+  try { await reader.cancel(); reader.releaseLock(); writer.releaseLock(); await port.close(); } catch (e) {}
+  enable(false);
+  $("connect").disabled = false;
+  setState("Not connected.");
+};
+
+$("save").onclick = async () => {
+  const ssid = $("ssid").value.trim(), pw = $("pw").value;
+  if (!ssid) return setState("Type the network name.", "bad");
+  if (pw && pw.length < 8) return setState("A WPA2 password is at least 8 characters.", "bad");
+  if (/[\r\n]/.test(ssid + pw)) return setState("Name and password can't contain line breaks.", "bad");
+  await send("ssid " + ssid);
+  await new Promise(r => setTimeout(r, 150));
+  await send(pw ? "pass " + pw : "pass");
+  $("pw").value = "";
+  setState(`Saved. Connecting to "${ssid}"… (usually under 10 s)`);
+  connected = false;
+  clearInterval(poll);
+  const start = Date.now();
+  poll = setInterval(() => {
+    if (connected) return clearInterval(poll);
+    if (Date.now() - start > 20000) {
+      clearInterval(poll);
+      return setState(`Didn't connect to "${ssid}" in 20 s${lastReason ? ": " + lastReason : ""}. ` +
+        "Check it's in the network list above (2.4 GHz) and retype the password with “show password” ticked.", "bad");
+    }
+    send("status");
+  }, 3000);
+};
+$("status").onclick = () => send("status");
+$("scan").onclick = () => send("scan");
+$("forget").onclick = () => send("forget");
+</script>
+</body>
+</html>

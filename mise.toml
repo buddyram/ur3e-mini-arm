@@ -1,0 +1,66 @@
+# Every command for this repo goes through mise:  `mise tasks` lists them, `mise run <task>` runs one.
+#
+# Needs: arduino-cli (brew install arduino-cli) and Python 3.10+ (standard library only).
+
+[env]
+PYTHONPATH = "{{config_root}}/packages/py"
+# The board's USB serial port. Override: PORT=/dev/cu.usbserial-XXXX mise run fw:flash
+PORT = "{{ get_env(name='PORT', default='/dev/cu.usbserial-0001') }}"
+
+# ---------------------------------------------------------------------------------------------------------------
+# Setup
+# ---------------------------------------------------------------------------------------------------------------
+[tasks."setup:arduino"]
+description = "Install the ESP8266 board package for arduino-cli (once per machine)"
+run = '''
+arduino-cli config add board_manager.additional_urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
+arduino-cli core update-index
+arduino-cli core install esp8266:esp8266@3.1.2
+'''
+
+[tasks."setup:check"]
+description = "Report what this machine has: arduino-cli, board packages, Python, serial ports"
+run = '''
+echo "--- arduino-cli"; arduino-cli version 2>/dev/null || echo "missing: brew install arduino-cli"
+echo "--- cores";       arduino-cli core list 2>/dev/null
+echo "--- python";      python3 --version
+echo "--- ports";       ls /dev/cu.usbserial* /dev/ttyUSB* 2>/dev/null || echo "no USB serial boards plugged in"
+'''
+
+# ---------------------------------------------------------------------------------------------------------------
+# Firmware (apps/encoder-node, apps/as5600-bench-*)
+# ---------------------------------------------------------------------------------------------------------------
+[tasks."fw:build"]
+description = "Compile a firmware app (default: encoder-node)"
+usage = '''
+arg "[app]" default="encoder-node" help="folder in apps/: encoder-node, as5600-bench-esp8266, as5600-bench-esp32s3"
+flag "--fqbn <fqbn>" default="esp8266:esp8266:nodemcuv2" help="board; esp32:esp32:esp32s3 for the ESP32-S3 bench test"
+'''
+run = 'arduino-cli compile --fqbn {{usage.fqbn}} apps/{{usage.app}}'
+
+[tasks."fw:flash"]
+description = "Compile and upload a firmware app to the board on $PORT (default: encoder-node)"
+usage = '''
+arg "[app]" default="encoder-node" help="folder in apps/"
+flag "--fqbn <fqbn>" default="esp8266:esp8266:nodemcuv2" help="board"
+'''
+run = 'arduino-cli compile --fqbn {{usage.fqbn}} apps/{{usage.app}} && arduino-cli upload --fqbn {{usage.fqbn}} -p "$PORT" apps/{{usage.app}}'
+
+[tasks."fw:monitor"]
+description = "Show the board's USB serial output (Ctrl-C to stop). Close any browser tab using the port first"
+run = 'arduino-cli monitor -p "$PORT" -c baudrate=115200'
+
+# ---------------------------------------------------------------------------------------------------------------
+# Laptop side (apps/receiver serves the browser apps)
+# ---------------------------------------------------------------------------------------------------------------
+[tasks.receiver]
+description = "Listen for the encoder boards and serve the apps at http://127.0.0.1:8766 (/ live, /arm 3D, /setup WiFi, /serial USB)"
+run = 'python3 apps/receiver/receiver.py'
+
+[tasks."receiver:fake"]
+description = "Same, plus two pretend boards: try the apps with no hardware"
+run = 'python3 apps/receiver/receiver.py --fake'
+
+[tasks.test]
+description = "Self-checks: packet format round trip"
+run = 'python3 -m mini_arm.protocol'

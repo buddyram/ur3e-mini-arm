@@ -1,0 +1,8 @@
+# Per-machine state written by the receiver (joint names, home pose)
+apps/receiver/state/
+
+__pycache__/
+*.pyc
+.DS_Store
+build/
+node_modules/

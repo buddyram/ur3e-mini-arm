@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head>
+<body>
+<title>AS5600 Magnet Placement</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one reading column; three labelled drawings (side, top, inside the joint), each with a short rule list. */
+:root {
+  --bg: #f6f7f5;
+  --paper: #ffffff;
+  --ink: #1c2321;
+  --muted: #5d6865;
+  --line: #d5dbd8;
+  --pcb: #3f2f7a;        /* the purple AS5600 module */
+  --pcb-edge: #2a1f55;
+  --chip: #1d1d1f;
+  --north: #d2453b;
+  --south: #2f6fbf;
+  --axis: #e08a12;
+  --ok: #2c8a5a;
+  --print: #b8c2bf;
+  --steel: #8e979b;
+  --display: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121615; --paper: #1a201e; --ink: #e8edeb; --muted: #9aa6a2; --line: #2e3734;
+    --pcb: #6e58c9; --pcb-edge: #4b3a9a; --chip: #0a0a0b; --north: #ef6a5f; --south: #5b9bea;
+    --axis: #f2a93b; --ok: #4fbf85; --print: #59625f; --steel: #9aa3a7; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121615; --paper: #1a201e; --ink: #e8edeb; --muted: #9aa6a2; --line: #2e3734;
+  --pcb: #6e58c9; --pcb-edge: #4b3a9a; --chip: #0a0a0b; --north: #ef6a5f; --south: #5b9bea;
+  --axis: #f2a93b; --ok: #4fbf85; --print: #59625f; --steel: #9aa3a7; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+header h1 { font-family: var(--display); font-weight: 600; font-size: clamp(1.6rem, 4vw, 2.2rem); margin: 0 0 6px; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); max-width: 62ch; }
+.key { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+.key span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 20px; display: grid; gap: 14px; }
+section h2 { font-family: var(--display); font-weight: 600; font-size: 1.15rem; margin: 0; }
+.eyebrow { font-family: var(--mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: 100%; height: auto; min-width: 520px; }
+ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+li { max-width: 70ch; }
+b { font-weight: 600; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.specs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.spec { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 2px; }
+.spec .v { font-family: var(--mono); font-size: 1.05rem; font-weight: 500; }
+.spec .l { font-size: 12.5px; color: var(--muted); }
+svg text { font-family: var(--body); fill: var(--ink); }
+svg .m { font-family: var(--mono); }
+svg .mut { fill: var(--muted); }
+footer { font-size: 13px; color: var(--muted); }
+footer a { color: inherit; }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Leader arm · joint encoder</p>
+    <h1>Where the magnet goes on the AS5600</h1>
+    <p>The magnet sits right above the black chip in the middle of the board, flat face down, centered on the chip, about 1.5&nbsp;mm away. It spins around its own center; the chip reads which way its north half is pointing.</p>
+  </header>
+
+  <div class="specs">
+    <div class="spec"><span class="v">0.5 – 3 mm</span><span class="l">gap, magnet face to chip top (we use 1.5)</span></div>
+    <div class="spec"><span class="v">± 0.25 mm</span><span class="l">how far off the chip's center the magnet's axis may be for best accuracy</span></div>
+    <div class="spec"><span class="v">Ø6 × 2.5 mm</span><span class="l">magnet, magnetized across its diameter</span></div>
+    <div class="spec"><span class="v">parallel</span><span class="l">magnet face flat to the chip, not tilted</span></div>
+  </div>
+
+  <section>
+    <span class="eyebrow">First · which kind of disc magnet</span>
+    <h2>The north and south halves must be side by side</h2>
+    <div class="fig">
+      <svg viewBox="0 0 640 270" role="img" aria-label="Two thin disc magnets: diametric (north and south side by side across the face, correct) and axial (north on top face, south on bottom face, wrong)">
+        <!-- correct: diametric disc, 3D-ish -->
+        <text x="160" y="28" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--ok)">✓ Diametric (use this)</text>
+        <ellipse cx="160" cy="132" rx="90" ry="26" fill="var(--south)"/>
+        <path d="M 70 132 A 90 26 0 0 0 160 158 L 160 158 L 160 132 Z" fill="var(--north)"/>
+        <rect x="70" y="102" width="90" height="30" fill="var(--north)"/>
+        <rect x="160" y="102" width="90" height="30" fill="var(--south)"/>
+        <path d="M 70 132 A 90 26 0 0 0 160 158 V 132 Z" fill="var(--north)" opacity="0.85"/>
+        <path d="M 250 132 A 90 26 0 0 1 160 158 V 132 Z" fill="var(--south)" opacity="0.85"/>
+        <path d="M 70 102 A 90 26 0 0 1 160 76 V 102 Z" fill="var(--north)"/>
+        <path d="M 250 102 A 90 26 0 0 0 160 76 V 102 Z" fill="var(--south)"/>
+        <path d="M 160 76 V 128" stroke="var(--paper)" stroke-width="1.5"/>
+        <ellipse cx="160" cy="102" rx="90" ry="26" fill="none" stroke="var(--ink)" stroke-width="1"/>
+        <text x="115" y="108" text-anchor="middle" font-size="18" font-weight="600" style="fill:#fff">N</text>
+        <text x="205" y="108" text-anchor="middle" font-size="18" font-weight="600" style="fill:#fff">S</text>
+        <text x="160" y="196" text-anchor="middle" font-size="12.5" class="mut">split across the round face</text>
+        <text x="160" y="213" text-anchor="middle" font-size="12.5" class="mut">spinning it changes where N points</text>
+        <text x="160" y="230" text-anchor="middle" font-size="12.5" class="mut">→ the chip reads 0–360°</text>
+
+        <!-- wrong: axial disc -->
+        <text x="480" y="28" text-anchor="middle" font-size="14" font-weight="600" style="fill:var(--north)">✗ Axial (won't work)</text>
+        <path d="M 390 102 V 132 A 90 26 0 0 0 570 132 V 102 Z" fill="var(--south)"/>
+        <ellipse cx="480" cy="102" rx="90" ry="26" fill="var(--north)" stroke="var(--ink)" stroke-width="1"/>
+        <text x="480" y="108" text-anchor="middle" font-size="18" font-weight="600" style="fill:#fff">N</text>
+        <text x="480" y="149" text-anchor="middle" font-size="15" font-weight="600" style="fill:#fff">S</text>
+        <text x="480" y="196" text-anchor="middle" font-size="12.5" class="mut">north on one flat face, south on the other</text>
+        <text x="480" y="213" text-anchor="middle" font-size="12.5" class="mut">looks the same at every angle</text>
+        <text x="480" y="230" text-anchor="middle" font-size="12.5" class="mut">→ the reading doesn't change when you spin it</text>
+      </svg>
+    </div>
+    <ul>
+      <li><b>Thin is fine.</b> A flat disc works as long as it's <b>diametric</b>. About Ø6&nbsp;mm and 1–3&nbsp;mm thick is ideal; the gap may need to be a little smaller for a very thin, weak disc (the test program's TOO WEAK tells you).</li>
+      <li>"+" or "−" doesn't matter: which half is north only shifts where zero is, and the software calibrates zero anyway. Either flat face can face the chip.</li>
+      <li><b>How to tell which kind you have:</b> run the test program, hold the disc flat over the chip and spin it. Diametric: the angle sweeps 0→360 as you turn it. Axial: the angle barely moves or jumps around randomly, and the status may say TOO STRONG or NONE. (A phone compass app or a small compass works too: near a diametric disc, the needle turns as you spin the disc; near an axial one it doesn't.)</li>
+      <li>The magnet that came in the AS5600 kit is normally diametric. A random fridge or craft disc magnet is usually <b>axial</b> and won't work.</li>
+    </ul>
+  </section>
+
+  <section>
+    <span class="eyebrow">View 1 · from the side</span>
+    <h2>Straight above the chip, a small gap</h2>
+    <div class="fig">
+      <svg viewBox="0 0 640 300" role="img" aria-label="Side view: magnet centered 1.5 mm above the AS5600 chip, rotating around the vertical axis through the chip center">
+        <!-- rotation axis -->
+        <line x1="320" y1="20" x2="320" y2="262" stroke="var(--axis)" stroke-width="2" stroke-dasharray="7 5"/>
+        <text x="332" y="34" class="m" font-size="12" fill="var(--axis)" style="fill:var(--axis)">rotation axis = chip center</text>
+        <!-- rotation arrow -->
+        <path d="M 270 62 A 50 12 0 1 0 370 62" fill="none" stroke="var(--axis)" stroke-width="2"/>
+        <path d="M 370 62 l -10 -6 l 2 10 z" fill="var(--axis)"/>
+        <!-- magnet (diametric: left N, right S) -->
+        <rect x="260" y="80" width="60" height="40" fill="var(--north)" rx="3"/>
+        <rect x="320" y="80" width="60" height="40" fill="var(--south)" rx="3"/>
+        <text x="290" y="106" text-anchor="middle" font-size="16" font-weight="600" style="fill:#fff">N</text>
+        <text x="350" y="106" text-anchor="middle" font-size="16" font-weight="600" style="fill:#fff">S</text>
+        <text x="392" y="98" font-size="13">magnet Ø6 mm</text>
+        <text x="392" y="115" font-size="12" class="mut">2.5 mm thick, north and south side by side</text>
+        <!-- gap dimension -->
+        <line x1="225" y1="120" x2="255" y2="120" stroke="var(--muted)" stroke-width="1"/>
+        <line x1="225" y1="150" x2="285" y2="150" stroke="var(--muted)" stroke-width="1"/>
+        <line x1="238" y1="121" x2="238" y2="149" stroke="var(--ok)" stroke-width="2"/>
+        <path d="M238 121 l-4 7 h8 z M238 149 l-4 -7 h8 z" fill="var(--ok)"/>
+        <text x="228" y="140" text-anchor="end" class="m" font-size="13" style="fill:var(--ok)">1.5 mm gap</text>
+        <text x="228" y="156" text-anchor="end" font-size="11.5" class="mut">(0.5 – 3 mm works)</text>
+        <!-- chip -->
+        <rect x="290" y="150" width="60" height="14" fill="var(--chip)" rx="2"/>
+        <text x="392" y="161" font-size="13">AS5600 chip (8-pin)</text>
+        <!-- board -->
+        <rect x="160" y="164" width="320" height="14" fill="var(--pcb)" stroke="var(--pcb-edge)"/>
+        <text x="392" y="196" font-size="13">module board</text>
+        <!-- header pins -->
+        <g fill="var(--steel)">
+          <rect x="170" y="178" width="5" height="40"/><rect x="185" y="178" width="5" height="40"/><rect x="200" y="178" width="5" height="40"/>
+        </g>
+        <text x="215" y="214" font-size="12" class="mut">7-pin header (wires)</text>
+        <!-- wrong examples -->
+        <text x="20" y="250" font-size="12.5" class="mut">Not like this: off to one side, tilted, touching the chip, or with N on top and S underneath.</text>
+      </svg>
+    </div>
+    <ul>
+      <li><b>Flat face down</b>, parallel to the board. The magnet spins in place like a coin spinning on its face, not end over end.</li>
+      <li><b>Directly over the chip</b>, not over the middle of the board if the chip isn't there. The sensor is in the center of the black chip.</li>
+      <li><b>Gap</b> about 1.5&nbsp;mm: about the thickness of a credit card plus a sheet of cardboard. The test program says <span class="num">TOO WEAK</span> if it's too far and <span class="num">TOO STRONG</span> if it's too close.</li>
+    </ul>
+  </section>
+
+  <section>
+    <span class="eyebrow">View 2 · from above</span>
+    <h2>Centered on the chip, then turned</h2>
+    <div class="fig">
+      <svg viewBox="0 0 640 330" role="img" aria-label="Top view: the magnet's circle centered over the chip; a 0.25 mm tolerance circle; the north half rotates to give the angle">
+        <!-- board -->
+        <rect x="180" y="40" width="250" height="250" rx="6" fill="var(--pcb)" stroke="var(--pcb-edge)"/>
+        <g fill="var(--steel)">
+          <circle cx="205" cy="265" r="5"/><circle cx="231" cy="265" r="5"/><circle cx="257" cy="265" r="5"/><circle cx="283" cy="265" r="5"/>
+          <circle cx="309" cy="265" r="5"/><circle cx="335" cy="265" r="5"/><circle cx="361" cy="265" r="5"/>
+        </g>
+        <text x="205" y="252" text-anchor="middle" font-size="9.5" class="m" style="fill:#fff">VCC</text>
+        <text x="231" y="252" text-anchor="middle" font-size="9.5" class="m" style="fill:#fff">OUT</text>
+        <text x="257" y="252" text-anchor="middle" font-size="9.5" class="m" style="fill:#fff">GND</text>
+        <text x="283" y="252" text-anchor="middle" font-size="9.5" class="m" style="fill:#fff">DIR</text>
+        <text x="309" y="252" text-anchor="middle" font-size="9.5" class="m" style="fill:#fff">SCL</text>
+        <text x="335" y="252" text-anchor="middle" font-size="9.5" class="m" style="fill:#fff">SDA</text>
+        <text x="361" y="252" text-anchor="middle" font-size="9.5" class="m" style="fill:#fff">GPO</text>
+        <!-- chip -->
+        <rect x="285" y="130" width="40" height="50" rx="2" fill="var(--chip)"/>
+        <!-- magnet circle, diametric halves, slightly transparent -->
+        <path d="M 305 125 A 30 30 0 0 0 305 185 Z" fill="var(--north)" opacity="0.85"/>
+        <path d="M 305 125 A 30 30 0 0 1 305 185 Z" fill="var(--south)" opacity="0.85"/>
+        <circle cx="305" cy="155" r="30" fill="none" stroke="var(--ink)" stroke-width="1.2"/>
+        <!-- center & tolerance -->
+        <circle cx="305" cy="155" r="5" fill="none" stroke="var(--ok)" stroke-width="2"/>
+        <circle cx="305" cy="155" r="1.8" fill="var(--axis)"/>
+        <!-- rotation arrow around the magnet -->
+        <path d="M 351 132 A 52 52 0 0 1 340 200" fill="none" stroke="var(--axis)" stroke-width="2"/>
+        <path d="M 340 200 l 2 -11 l -9 6 z" fill="var(--axis)"/>
+        <!-- callouts -->
+        <line x1="309" y1="151" x2="455" y2="95" stroke="var(--ok)" stroke-width="1"/>
+        <text x="460" y="92" font-size="13" style="fill:var(--ok)">± 0.25 mm</text>
+        <text x="460" y="108" font-size="12" class="mut">magnet's center lands in here</text>
+        <line x1="335" y1="160" x2="455" y2="160" stroke="var(--muted)" stroke-width="1"/>
+        <text x="460" y="157" font-size="13">magnet over the chip</text>
+        <text x="460" y="173" font-size="12" class="mut">chip hidden underneath</text>
+        <line x1="352" y1="190" x2="455" y2="215" stroke="var(--axis)" stroke-width="1"/>
+        <text x="460" y="214" font-size="13" style="fill:var(--axis)">it turns here</text>
+        <text x="460" y="230" font-size="12" class="mut">angle = where N points</text>
+        <text x="20" y="70" font-size="12.5" class="mut">Pin order varies</text>
+        <text x="20" y="86" font-size="12.5" class="mut">by board: read the</text>
+        <text x="20" y="102" font-size="12.5" class="mut">labels on yours.</text>
+      </svg>
+    </div>
+    <ul>
+      <li>The magnet's <b>center</b> must sit over the chip's <b>center</b>; ±0.25&nbsp;mm is the target, and the reading still works a bit further off, just less accurately.</li>
+      <li>As the magnet turns, the chip outputs <span class="num">0 → 360°</span> (4096 steps). Where zero is doesn't matter; we calibrate it in software.</li>
+    </ul>
+  </section>
+
+  <section>
+    <span class="eyebrow">View 3 · inside one leader-arm joint</span>
+    <h2>How the printed joint holds it there</h2>
+    <div class="fig">
+      <svg viewBox="0 0 640 330" role="img" aria-label="Cross-section of a leader-arm joint: printed shaft through a 608 bearing, magnet in the shaft end, AS5600 board in a slot 1.5 mm below">
+        <!-- housing (print) -->
+        <path d="M 150 60 H 470 V 280 H 150 Z" fill="var(--print)" opacity="0.55"/>
+        <!-- bearing seat cut + bearing -->
+        <rect x="246" y="60" width="128" height="62" fill="var(--paper)"/>
+        <rect x="248" y="62" width="34" height="58" fill="var(--steel)" rx="3"/>
+        <rect x="338" y="62" width="34" height="58" fill="var(--steel)" rx="3"/>
+        <circle cx="265" cy="91" r="9" fill="var(--paper)" opacity="0.7"/><circle cx="355" cy="91" r="9" fill="var(--paper)" opacity="0.7"/>
+        <text x="482" y="88" font-size="13">608 bearing</text>
+        <text x="482" y="104" font-size="12" class="mut">pressed into the housing</text>
+        <!-- shaft (print, rotor) -->
+        <rect x="282" y="18" width="56" height="124" fill="var(--print)" stroke="var(--muted)" stroke-width="1"/>
+        <rect x="236" y="10" width="148" height="18" fill="var(--print)" stroke="var(--muted)" stroke-width="1"/>
+        <text x="392" y="23" font-size="12" class="mut">flange → next arm link</text>
+        <text x="482" y="138" font-size="13">printed Ø8 shaft</text>
+        <text x="482" y="154" font-size="12" class="mut">turns with the next link</text>
+        <!-- magnet in shaft end -->
+        <rect x="292" y="124" width="18" height="18" fill="var(--north)"/>
+        <rect x="310" y="124" width="18" height="18" fill="var(--south)"/>
+        <line x1="328" y1="133" x2="478" y2="185" stroke="var(--muted)" stroke-width="1"/>
+        <text x="482" y="190" font-size="13">magnet, glued in the shaft end</text>
+        <!-- gap -->
+        <rect x="246" y="142" width="128" height="14" fill="var(--paper)"/>
+        <line x1="210" y1="142" x2="280" y2="142" stroke="var(--muted)"/><line x1="210" y1="156" x2="290" y2="156" stroke="var(--muted)"/>
+        <line x1="222" y1="143" x2="222" y2="155" stroke="var(--ok)" stroke-width="2"/>
+        <text x="214" y="153" text-anchor="end" class="m" font-size="12.5" style="fill:var(--ok)">1.5 mm</text>
+        <!-- chip + board slot -->
+        <rect x="296" y="156" width="28" height="8" fill="var(--chip)"/>
+        <rect x="150" y="164" width="320" height="14" fill="var(--pcb)" stroke="var(--pcb-edge)"/>
+        <line x1="470" y1="171" x2="478" y2="228" stroke="var(--muted)" stroke-width="1"/>
+        <text x="482" y="234" font-size="13">AS5600 board in a side slot</text>
+        <text x="482" y="250" font-size="12" class="mut">slides in from the open side</text>
+        <!-- axis -->
+        <line x1="310" y1="4" x2="310" y2="300" stroke="var(--axis)" stroke-width="2" stroke-dasharray="7 5"/>
+        <text x="20" y="300" font-size="12.5" class="mut">The joint's axis, the magnet's center and the chip's center are one line.</text>
+      </svg>
+    </div>
+    <ul>
+      <li>The bearing keeps the shaft on the axis, the shaft pocket keeps the magnet centered, and the slot keeps the chip centered and 1.5&nbsp;mm below it.</li>
+      <li>Glue the magnet in <b>flat and fully seated</b>. If it sits proud or tilted, the gap and centering are off.</li>
+      <li>If your board's chip isn't in the middle of the board, the slot has to move to match. Measure it before printing.</li>
+    </ul>
+  </section>
+
+  <footer>Numbers from the AS5600 datasheet (ams OSRAM, v1-06): <a href="https://www.infineon.com/assets/row/public/documents/24/49/infineon-as5600-datasheet-en.pdf">datasheet PDF</a>, "Mechanical Data" section. The ±0.25 mm figure is the datasheet's recommended displacement for best accuracy.</footer>
+</div>
+
+</body>
+</html>

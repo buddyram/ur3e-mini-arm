@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leader Arm 3D</title>
+<style>
+  :root { --bg:#f3f2ee; --card:#fff; --ink:#1d1d1b; --muted:#6b6962; --line:#dcd9d1; --accent:#1f6fd1; --ok:#1f8a4c; --bad:#c8372d; --warn:#b7791f; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg:#161614; --card:#22211f; --ink:#ecebe6; --muted:#a3a097; --line:#3a3935; --accent:#5aa2ff; --ok:#4cc27e; --bad:#ff6b5e; --warn:#e0a84a; } }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .wrap { display:grid; grid-template-columns:1fr 340px; height:100vh; }
+  #view { position:relative; min-height:0; }
+  #view canvas { display:block; width:100%; height:100%; }
+  #hint { position:absolute; left:12px; bottom:10px; color:var(--muted); font-size:12px; }
+  #loading { position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); }
+  aside { border-left:1px solid var(--line); overflow:auto; padding:14px 14px 30px; background:var(--card); }
+  h1 { font-size:18px; margin:0 0 2px; }
+  #summary { color:var(--muted); margin:0 0 12px; }
+  #summary b { color:var(--ink); }
+  .joint { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:8px; }
+  .jtop { display:flex; align-items:baseline; gap:8px; }
+  .jname { font-weight:700; width:24px; }
+  .jdeg { font:600 18px ui-monospace, Menlo, monospace; margin-left:auto; }
+  .dot { width:9px; height:9px; border-radius:50%; display:inline-block; background:var(--line); }
+  .dot.ok { background:var(--ok); } .dot.bad { background:var(--bad); }
+  .jrow { display:flex; gap:8px; align-items:center; margin-top:6px; color:var(--muted); font-size:12px; flex-wrap:wrap; }
+  select, button { font:13px inherit; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:6px; padding:3px 6px; }
+  button { cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; padding:7px 10px; width:100%; margin:4px 0 6px; }
+  input[type=range] { width:100%; }
+  .mag.bad { color:var(--bad); } .mag.warn { color:var(--warn); }
+  .note { color:var(--muted); font-size:12px; margin:4px 0 12px; }
+  .models { display:flex; gap:6px; margin:0 0 4px; }
+  .models label { flex:1; border:1px solid var(--line); border-radius:8px; padding:6px 8px; cursor:pointer; text-align:center; }
+  .models label:has(input:checked) { border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .models input { position:absolute; opacity:0; pointer-events:none; }
+  #boards div { font-size:12px; color:var(--muted); }
+  #boards b { color:var(--ink); font-family:ui-monospace, Menlo, monospace; }
+  .lowrate { color:var(--warn); }
+  @media (max-width: 760px) {
+    .wrap { grid-template-columns:1fr; grid-template-rows:55vh auto; height:auto; }
+    aside { border-left:0; border-top:1px solid var(--line); }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="wrap">
+  <div id="view"><div id="loading">Loading the arm model…</div>
+    <div id="hint">Drag to turn · scroll to zoom · right-drag to pan</div></div>
+  <aside>
+    <h1>Leader arm</h1>
+    <p id="summary">Connecting to the receiver…</p>
+    <div class="models">
+      <label><input type="radio" name="model" value="mini" checked> Mini (3D printed)</label>
+      <label><input type="radio" name="model" value="ur3e"> UR3e</label>
+    </div>
+    <p class="note" id="urnote">Both move with the same joint angles. The UR3e is Universal Robots' own model, shown at 0.4 scale.</p>
+    <button class="primary" id="home">Set home pose</button>
+    <p class="note">Hold the arm like the Fusion model (upper arm and forearm straight out, level), then click.
+      Each joint then reads 0° there.</p>
+    <div id="joints"></div>
+    <p class="note">Joints without an encoder get a slider, so you can still pose them by hand.
+      If a joint turns the wrong way, click its ⇄ button.</p>
+    <h1 style="font-size:15px;margin-top:14px">Boards</h1>
+    <div id="boards"></div>
+    <button id="resetview" style="margin-top:12px">Reset view</button>
+  </aside>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { ColladaLoader } from "three/addons/loaders/ColladaLoader.js";
+
+const $ = id => document.getElementById(id);
+const JN = ["J1", "J2", "J3", "J4", "J5", "J6"];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ---------- 3D scene (millimetres, Z up, same coordinates as the Fusion design) ----------
+const view = $("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 1, 1, 5000);
+camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+function resetView() {
+  camera.position.set(170, -330, 230);
+  controls.target.set(-90, 40, 45);
+  controls.update();
+}
+resetView();
+$("resetview").onclick = resetView;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8576, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(150, -200, 400);
+scene.add(sun);
+const grid = new THREE.GridHelper(500, 25, 0x999999, 0xcccccc);
+grid.rotation.x = Math.PI / 2;
+grid.position.set(-90, 40, -5.01);
+scene.add(grid);
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+
+function themeColors() {
+  scene.background = new THREE.Color(css("--bg"));
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  grid.material.color = new THREE.Color(dark ? 0x3a3935 : 0xcfccc4);
+}
+themeColors();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeColors);
+
+const LINK_COLORS = [0x55524c, 0x2f6fc9, 0xe0a030, 0x2f6fc9, 0xe0a030, 0x2f6fc9, 0xd2533f];
+// Each model: {root, rot: 6 groups to turn, axes: 6 axes in those groups, sign: 6 (+1/-1), rings: 6}
+const models = {};
+let active = "mini", miniAxes = null;
+try { if (localStorage.getItem("armModel") === "ur3e") active = "ur3e"; } catch (e) {}
+
+async function buildMini() {  // the 3D-printed arm: the real parts, exported from Fusion
+  const model = await (await fetch("/meshes/mini-arm/arm.json")).json();
+  const loader = new STLLoader();
+  const geoms = await Promise.all(model.links.map(l => loader.loadAsync(`/meshes/mini-arm/${l}.stl`)));
+  const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.05 });
+  const root = new THREE.Group(), m = { root, rot: [], axes: [], sign: [1, 1, 1, 1, 1, 1], rings: [] };
+  root.add(new THREE.Mesh(geoms[0], mat(LINK_COLORS[0])));
+  // Each joint: move to its axis point, turn about its axis, move back. Every link is stored where it
+  // sits in the home pose, so nesting these gives the whole chain.
+  let parent = root;
+  model.joints.forEach((j, i) => {
+    const p = new THREE.Vector3(...j.point), a = new THREE.Vector3(...j.axis).normalize();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(19, 1.6, 10, 48), new THREE.MeshBasicMaterial({ color: 0x999999 }));
+    ring.position.copy(p).addScaledVector(a, 11);
+    ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), a);
+    parent.add(ring);
+    const pivot = new THREE.Group(); pivot.position.copy(p);
+    const r = new THREE.Group();
+    const back = new THREE.Group(); back.position.copy(p).negate();
+    parent.add(pivot); pivot.add(r); r.add(back);
+    back.add(new THREE.Mesh(geoms[i + 1], mat(LINK_COLORS[i + 1])));
+    m.rot.push(r); m.axes.push(a); m.rings.push(ring);
+    parent = back;
+  });
+  miniAxes = m.axes.map(a => a.clone());
+  return m;
+}
+
+// The UR3e from Universal Robots' own ROS 2 description (hardware/meshes/ur3e/: their meshes, joint origins from
+// default_kinematics.yaml, mesh offsets from visual_parameters.yaml). Built from base_link_inertia, which is
+// UR's DH base, the frame the mini arm was laid out in (the mini is the UR3e x 0.4). Shown at 0.4 scale so
+// both fill the same space.
+const UR_JOINTS = [  // [x, y, z] m, [roll, pitch, yaw] rad; each joint turns about its own z
+  [[0, 0, 0.15185], [0, 0, 0]],
+  [[0, 0, 0], [Math.PI / 2, 0, 0]],
+  [[-0.24355, 0, 0], [0, 0, 0]],
+  [[-0.2132, 0, 0.13105], [0, 0, 0]],
+  [[0, -0.08535, 0], [Math.PI / 2, 0, 0]],
+  [[0, 0.0921, 0], [Math.PI / 2, Math.PI, Math.PI]],
+];
+const D = Math.PI / 180;
+const UR_MESHES = [  // file, offset [x, y, z], [roll, pitch, yaw]: base_link_inertia, then the 6 moving links
+  ["base", [0, 0, 0], [0, 0, 180 * D]], ["shoulder", [0, 0, 0], [0, 0, 180 * D]],
+  ["upperarm", [0, 0, 0.120], [90 * D, 0, -90 * D]], ["forearm", [0, 0, 0.027], [90 * D, 0, -90 * D]],
+  ["wrist1", [0, 0, -0.104], [90 * D, 0, 0]], ["wrist2", [0, 0, -0.08535], [0, 0, 0]], ["wrist3", [0, 0, -0.0921], [90 * D, 0, 0]],
+];
+const urdfFrame = (xyz, rpy) => {  // URDF origin: rpy is roll about x, then pitch about y, then yaw about z (fixed axes)
+  const g = new THREE.Group();
+  g.position.set(...xyz);
+  g.rotation.set(rpy[0], rpy[1], rpy[2], "ZYX");
+  return g;
+};
+
+async function buildUR3e() {
+  const loader = new ColladaLoader();
+  const meshes = await Promise.all(UR_MESHES.map(([f]) => loader.loadAsync(`/meshes/ur3e/${f}.dae`)));
+  const visual = i => {
+    const v = urdfFrame(UR_MESHES[i][1], UR_MESHES[i][2]);
+    const s = meshes[i].scene;
+    s.rotation.set(0, 0, 0);  // the loader turns Z-up files to Y-up; keep UR's Z-up as it is
+    v.add(s);
+    return v;
+  };
+  const root = new THREE.Group(), m = { root, rot: [], axes: [], sign: [], rings: [] };
+  root.scale.setScalar(1000 * 0.4);  // metres -> mm, then 0.4 to match the mini arm
+  root.add(visual(0));
+  let parent = root;
+  UR_JOINTS.forEach(([xyz, rpy], i) => {
+    const origin = urdfFrame(xyz, rpy), turn = new THREE.Group();
+    parent.add(origin);
+    origin.add(turn);
+    turn.add(visual(i + 1));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.004, 10, 48),
+      new THREE.MeshBasicMaterial({ color: 0x999999, depthTest: false, transparent: true, opacity: 0.85 }));
+    ring.renderOrder = 10;  // drawn through the housing, so it shows which joint is which
+    origin.add(ring);
+    m.rot.push(turn); m.axes.push(new THREE.Vector3(0, 0, 1)); m.rings.push(ring);
+    parent = turn;
+  });
+  // UR's joint axes point the other way from the mini's on some joints; flip those so the same angle
+  // moves both arms the same way.
+  root.updateMatrixWorld(true);
+  m.rot.forEach((t, i) => {
+    const q = new THREE.Quaternion();
+    t.getWorldQuaternion(q);
+    const a = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    m.sign.push(miniAxes && a.dot(miniAxes[i]) < 0 ? -1 : 1);
+  });
+  return m;
+}
+
+function showModel(name) {
+  if (!models[name]) return;
+  active = name;
+  for (const [k, m] of Object.entries(models)) m.root.visible = k === name;
+  document.querySelectorAll("input[name=model]").forEach(r => r.checked = r.value === name);
+  try { localStorage.setItem("armModel", name); } catch (e) {}
+}
+document.querySelectorAll("input[name=model]").forEach(r => r.onchange = () => showModel(r.value));
+
+async function build() {
+  models.mini = await buildMini();
+  scene.add(models.mini.root);
+  showModel(active === "ur3e" ? "mini" : active);
+  $("loading").remove();
+  try {
+    models.ur3e = await buildUR3e();
+    scene.add(models.ur3e.root);
+    showModel(active);
+  } catch (e) {
+    $("urnote").textContent = "Couldn't load the UR3e meshes: " + e.message;
+  }
+  if (active === "ur3e" && !models.ur3e) showModel("mini");
+}
+
+// ---------- joints, encoders, calibration ----------
+let jointsMap = {};  // "board:ch" -> "J1" (shared with the WiFi page, saved in apps/receiver/state/joints.json)
+let calib = {};      // "J1" -> {zero: raw at home pose, sign: +1/-1}  (apps/receiver/state/arm_calib.json)
+const target = Array(6).fill(0), shown = Array(6).fill(0), manual = Array(6).fill(0);
+let snap = null, saveT = null;
+
+const keyFor = J => Object.keys(jointsMap).find(k => jointsMap[k] === J);
+const saveJoints = () => fetch("/joints", { method: "POST", body: JSON.stringify(jointsMap) });
+const saveCalib = () => { clearTimeout(saveT); saveT = setTimeout(() => fetch("/calib", { method: "POST", body: JSON.stringify(calib) }), 300); };
+const sign = J => calib[J]?.sign ?? -1;  // AS5600 with DIR to GND counts clockwise seen from the magnet: the opposite of the axis
+
+const rowEls = {};
+function buildRows() {
+  const box = $("joints");
+  for (const J of JN) {
+    const d = document.createElement("div");
+    d.className = "joint";
+    d.innerHTML = `<div class="jtop"><span class="dot"></span><span class="jname">${J}</span>
+        <span class="src" style="color:var(--muted);font-size:12px"></span><span class="jdeg">0.0°</span></div>
+      <div class="jrow"><label>encoder <select></select></label><button class="flip" title="Turn the other way">⇄</button>
+        <span class="mag"></span></div>
+      <input type="range" min="-180" max="180" step="1" value="0" style="display:none">`;
+    box.append(d);
+    const el = { d, dot: d.querySelector(".dot"), src: d.querySelector(".src"), deg: d.querySelector(".jdeg"),
+                 sel: d.querySelector("select"), mag: d.querySelector(".mag"), slider: d.querySelector("input"),
+                 flip: d.querySelector(".flip"), opts: "" };
+    el.sel.onchange = () => assign(J, el.sel.value);
+    el.flip.onclick = () => { calib[J] = { ...(calib[J] || {}), sign: -sign(J) }; saveCalib(); };
+    el.slider.oninput = () => manual[JN.indexOf(J)] = +el.slider.value * Math.PI / 180;
+    rowEls[J] = el;
+  }
+}
+
+function assign(J, key) {  // give joint J this encoder; the joint it had before swaps over
+  const old = keyFor(J), prevJ = key ? jointsMap[key] : null;
+  if (old) delete jointsMap[old];
+  if (key) {
+    if (old && prevJ && /^J[1-6]$/.test(prevJ)) jointsMap[old] = prevJ;
+    jointsMap[key] = J;
+  }
+  saveJoints();
+  render();
+}
+
+function detected() {  // every encoder that answered, with its board's state
+  const out = {};
+  if (!snap) return out;
+  for (const [b, info] of Object.entries(snap.boards))
+    for (const [c, v] of Object.entries(info.channels))
+      if (v.status & 0x80) out[`${b}:${c}`] = { ...v, live: info.age < 1 };
+  return out;
+}
+
+function autoAssign(found) {  // new encoders take the lowest free joints, in a fixed order
+  let changed = false;
+  for (const k of Object.keys(found).sort()) {
+    if (k in jointsMap) continue;
+    const free = JN.find(J => !keyFor(J));
+    if (!free) break;
+    jointsMap[k] = free;
+    changed = true;
+  }
+  if (changed) saveJoints();
+}
+
+function wrapRaw(r) { return ((r % 4096) + 6144) % 4096 - 2048; }  // -2048..2047
+
+function render() {
+  const found = detected();
+  autoAssign(found);
+  const keys = Object.keys(found).sort();
+  let n = 0;
+  JN.forEach((J, i) => {
+    const el = rowEls[J], k = keyFor(J), v = k && found[k];
+    const opts = ["", ...keys].join("|") + "=" + (k || "");
+    if (opts !== el.opts) {  // only rebuild the dropdown when something changed
+      el.opts = opts;
+      el.sel.innerHTML = `<option value="">none (slider)</option>` +
+        keys.map(x => `<option value="${x}">${x.replace(":", " ch ")}${jointsMap[x] && jointsMap[x] !== J ? " (" + jointsMap[x] + ")" : ""}</option>`).join("");
+      el.sel.value = v ? k : "";
+    }
+    el.slider.style.display = v ? "none" : "";
+    el.flip.style.display = v ? "" : "none";
+    if (v) {
+      n++;
+      const zero = calib[J]?.zero;
+      target[i] = zero == null ? 0 : sign(J) * wrapRaw(v.raw - zero) * 2 * Math.PI / 4096;
+      el.dot.className = "dot " + (v.live ? "ok" : "bad");
+      const s = v.status;
+      const [t, cls] = (s & 0x08) ? ["magnet too close", "warn"] : (s & 0x10) ? ["magnet too far", "warn"] : (s & 0x20) ? ["", ""] : ["no magnet", "bad"];
+      el.mag.textContent = !v.live ? "board not heard" : zero == null ? "no home pose yet" : t;
+      el.mag.className = "mag " + (!v.live ? "bad" : zero == null ? "warn" : cls);
+      el.src.textContent = "";
+    } else {
+      target[i] = manual[i];
+      el.dot.className = "dot";
+      el.mag.textContent = "";
+      el.src.textContent = "no encoder";
+    }
+    for (const m of Object.values(models)) m.rings[i].material.color.set(v ? (v.live ? css("--ok") : css("--bad")) : "#9a978f");
+  });
+  $("summary").innerHTML = snap ? `<b>${n} of 6 joints</b> have an encoder${n && JN.some(J => keyFor(J) && found[keyFor(J)] && calib[J]?.zero == null) ? " · set the home pose" : ""}` : "Connecting to the receiver…";
+  $("boards").innerHTML = snap ? Object.entries(snap.boards).sort().map(([b, i]) =>
+    `<div><b>${b}</b> ${i.ip} · <span class="${i.age > 1 || i.rate < 50 ? "lowrate" : ""}">${i.age > 1 ? "not heard" : i.rate.toFixed(0) + " packets/s"}</span> · WiFi ${i.rssi} dBm</div>`).join("") || "<div>No boards heard yet.</div>" : "";
+}
+
+$("home").onclick = () => {
+  const found = detected();
+  for (const J of JN) { const k = keyFor(J); if (k && found[k]) calib[J] = { ...(calib[J] || {}), zero: found[k].raw }; }
+  saveCalib();
+  render();
+};
+
+// ---------- start ----------
+buildRows();
+try { calib = await (await fetch("/calib")).json(); } catch (e) {}
+const es = new EventSource("/events");
+es.onmessage = m => {
+  snap = JSON.parse(m.data);
+  if (!Object.keys(jointsMap).length) jointsMap = { ...snap.joints };
+  render();
+};
+es.onerror = () => { $("summary").textContent = "Lost the receiver. Is the receiver running? (mise run receiver)"; };
+
+build().catch(e => { $("loading").textContent = "Couldn't load the arm model: " + e.message; });
+renderer.setAnimationLoop(() => {
+  for (let i = 0; i < 6; i++) {
+    let d = target[i] - shown[i];
+    d = Math.atan2(Math.sin(d), Math.cos(d));  // the short way round
+    shown[i] += d * 0.35;
+    for (const m of Object.values(models)) m.rot[i].quaternion.setFromAxisAngle(m.axes[i], m.sign[i] * shown[i]);
+    rowEls[JN[i]].deg.textContent = (Math.atan2(Math.sin(shown[i]), Math.cos(shown[i])) * 180 / Math.PI).toFixed(1) + "°";
+  }
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

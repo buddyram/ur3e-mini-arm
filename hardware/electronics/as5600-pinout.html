@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AS5600 Pinout</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --ink: #1d1d1b; --muted: #66645e; --line: #d9d6ce;
+    --board: #f2f2ee; --boardline: #9a978f; --vcc: #d23b2f; --gnd: #2b2b2b; --out: #1f6fd1;
+    --unused: #a8a59d; --dir: #2b2b2b; --chip: #2a2a2a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161614; --card: #22211f; --ink: #ecebe6; --muted: #a3a097; --line: #3a3935;
+      --board: #e9e8e2; --boardline: #77756e; --vcc: #ff6b5e; --gnd: #111; --out: #5aa2ff;
+      --unused: #8c8a83; --dir: #111; --chip: #2a2a2a;
+    }
+  }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 32px 0 8px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; }
+  .rule { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 0 0 20px; }
+  .rule b.v { color: var(--vcc); } .rule b.o { color: var(--out); }
+  .views { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  figcaption { font-weight: 600; margin-bottom: 6px; }
+  figcaption span { font-weight: 400; color: var(--muted); }
+  svg { width: 100%; height: auto; display: block; }
+  ol { padding-left: 22px; } li { margin: 6px 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card); border-radius: 12px; overflow: hidden; }
+  th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; }
+  th { color: var(--muted); font-weight: 600; font-size: 14px; }
+  code { font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .warn { border-left: 4px solid var(--vcc); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Which AS5600 pin is which</h1>
+  <p class="lead">WWZMDiB AS5600 board, from the seller's photos (Tracc item N6CSKD5M). Your Fusion model only has 3 plain holes, so it can't show the labels. Use the real board or the test below.</p>
+
+  <div class="rule">
+    <b>Two rules that always hold:</b><br>
+    1. The <b class="o">middle</b> pin of the 3-pin row is <b class="o">OUT</b>. VCC and GND are the two outer pins.<br>
+    2. <b class="v">VCC</b> is the pin with the <b class="v">square pad</b>, at the end of the row nearest C1, C2, R1. GND is at the other end, nearest R3, R2, R4.
+  </div>
+
+  <div class="views">
+    <figure>
+      <figcaption>Chip side <span>(the side that faces the magnet)</span></figcaption>
+      <svg viewBox="0 0 300 300" role="img" aria-label="Chip side: VCC, OUT, GND on the left; DIR, SCL, SDA, GPO on the right">
+        <rect x="35" y="35" width="230" height="230" rx="18" fill="var(--board)" stroke="var(--boardline)" stroke-width="2"/>
+        <g fill="var(--bg)" stroke="var(--boardline)"><circle cx="65" cy="65" r="14"/><circle cx="235" cy="65" r="14"/><circle cx="65" cy="235" r="14"/><circle cx="235" cy="235" r="14"/></g>
+        <g font-size="10" fill="#555" text-anchor="middle"><text x="125" y="60">C1</text><text x="150" y="60">C2</text><text x="175" y="60">R1</text><text x="125" y="252">R3</text><text x="150" y="252">R2</text><text x="175" y="252">R4</text></g>
+        <g fill="#bdbab1"><rect x="120" y="66" width="10" height="20"/><rect x="145" y="66" width="10" height="20"/><rect x="170" y="66" width="10" height="20"/><rect x="120" y="215" width="10" height="20"/><rect x="145" y="215" width="10" height="20"/><rect x="170" y="215" width="10" height="20"/></g>
+        <rect x="128" y="128" width="44" height="44" rx="3" fill="var(--chip)"/>
+        <circle cx="150" cy="150" r="3" fill="#888"/>
+        <!-- left row -->
+        <rect x="76" y="114" width="16" height="16" fill="var(--vcc)"/>
+        <circle cx="84" cy="150" r="8" fill="var(--out)"/>
+        <circle cx="84" cy="176" r="8" fill="var(--gnd)"/>
+        <g font-size="13" font-weight="700" text-anchor="end">
+          <text x="70" y="127" fill="var(--vcc)">VCC</text><text x="70" y="155" fill="var(--out)">OUT</text><text x="70" y="181" fill="var(--gnd)" style="paint-order:stroke" stroke="var(--board)" stroke-width="3">GND</text>
+        </g>
+        <!-- right row -->
+        <rect x="208" y="100" width="16" height="16" fill="var(--dir)"/>
+        <circle cx="216" cy="134" r="8" fill="var(--unused)"/><circle cx="216" cy="160" r="8" fill="var(--unused)"/><circle cx="216" cy="186" r="8" fill="var(--unused)"/>
+        <g font-size="12" font-weight="700"><text x="230" y="112" fill="var(--dir)">DIR</text><text x="230" y="138" fill="var(--unused)">SCL</text><text x="230" y="164" fill="var(--unused)">SDA</text><text x="230" y="190" fill="var(--unused)">GPO</text></g>
+        <text x="150" y="290" font-size="11" text-anchor="middle" fill="var(--muted)">23 x 23 mm</text>
+      </svg>
+    </figure>
+
+    <figure>
+      <figcaption>Back side <span>(mirrored: the rows swap left and right)</span></figcaption>
+      <svg viewBox="0 0 300 300" role="img" aria-label="Back side: VCC, OUT, GND row is now on the right; DIR row on the left">
+        <rect x="35" y="35" width="230" height="230" rx="18" fill="var(--board)" stroke="var(--boardline)" stroke-width="2"/>
+        <g fill="var(--bg)" stroke="var(--boardline)"><circle cx="65" cy="65" r="14"/><circle cx="235" cy="65" r="14"/><circle cx="65" cy="235" r="14"/><circle cx="235" cy="235" r="14"/></g>
+        <text x="150" y="150" font-size="11" text-anchor="middle" fill="#888">(no chip on this side)</text>
+        <!-- 3-pin row now on the right -->
+        <rect x="208" y="114" width="16" height="16" fill="var(--vcc)"/>
+        <circle cx="216" cy="150" r="8" fill="var(--out)"/>
+        <circle cx="216" cy="176" r="8" fill="var(--gnd)"/>
+        <g font-size="13" font-weight="700"><text x="230" y="127" fill="var(--vcc)">VCC</text><text x="230" y="155" fill="var(--out)">OUT</text><text x="230" y="181" fill="var(--gnd)">GND</text></g>
+        <!-- DIR row now on the left -->
+        <rect x="76" y="100" width="16" height="16" fill="var(--dir)"/>
+        <circle cx="84" cy="134" r="8" fill="var(--unused)"/><circle cx="84" cy="160" r="8" fill="var(--unused)"/><circle cx="84" cy="186" r="8" fill="var(--unused)"/>
+        <g font-size="12" font-weight="700" text-anchor="end"><text x="70" y="112" fill="var(--dir)">DIR</text><text x="70" y="138" fill="var(--unused)">SCL</text><text x="70" y="164" fill="var(--unused)">SDA</text><text x="70" y="190" fill="var(--unused)">GPO</text></g>
+        <text x="150" y="290" font-size="11" text-anchor="middle" fill="var(--muted)">VCC is still the square pad, on the end near the top</text>
+      </svg>
+    </figure>
+  </div>
+
+  <h2>Already assembled? Find the wires with a multimeter</h2>
+  <p>No need to open it. Tracc lists an <b>AstroAI 6000-count</b> meter (legacy box 10009) and an <b>ER MU120</b> (box 10002); both have a diode mode. <b>Unplug the board from everything first.</b></p>
+  <ol>
+    <li>Turn the meter to <b>diode mode</b> (the ▶| symbol). Call the three wires A, B and C.</li>
+    <li>Put the <b>red</b> probe on one wire and the <b>black</b> probe on another. Write down the reading. Do this for all 6 combinations: A→B, B→A, A→C, C→A, B→C, C→B.</li>
+    <li><b>GND</b> = the wire that gives a reading (around 0.3–0.9) to <b>both</b> other wires when the <b>red</b> probe is on it.</li>
+    <li>Of the two wires left: with red on <b>OUT</b> and black on <b>VCC</b> you get a reading; the other way round shows <b>OL</b>. So <b>VCC</b> is the wire that only ever shows a reading when the <b>black</b> probe is on it.</li>
+  </ol>
+  <table>
+    <tr><th>Red probe on</th><th>Black probe on</th><th>Expected</th></tr>
+    <tr><td>GND</td><td>VCC</td><td>reading (~0.3–0.9)</td></tr>
+    <tr><td>GND</td><td>OUT</td><td>reading (~0.3–0.9)</td></tr>
+    <tr><td>OUT</td><td>VCC</td><td>reading (~0.3–0.9)</td></tr>
+    <tr><td>VCC</td><td>GND</td><td>OL (may count up first: the capacitors charge)</td></tr>
+    <tr><td>VCC</td><td>OUT</td><td>OL</td></tr>
+    <tr><td>OUT</td><td>GND</td><td>OL</td></tr>
+  </table>
+  <p>The readings come from the chip's built-in protection diodes, so the exact numbers vary; the pattern of reading vs. OL is what matters. If the pattern is unclear, tell Claude the 6 readings.</p>
+
+  <h2 class="">Then wire it to the NodeMCU (ESP8266)</h2>
+  <table>
+    <tr><th>AS5600</th><th>NodeMCU pin</th></tr>
+    <tr><td style="color:var(--vcc);font-weight:700">VCC</td><td><code>3V3</code> (not VIN / 5 V)</td></tr>
+    <tr><td style="font-weight:700">GND</td><td><code>G</code></td></tr>
+    <tr><td style="color:var(--out);font-weight:700">OUT</td><td><code>A0</code></td></tr>
+    <tr><td style="font-weight:700">DIR</td><td>GND (already done)</td></tr>
+  </table>
+  <div class="rule warn" style="margin-top:20px"><b>Don't guess VCC and GND.</b> If they're swapped, the board can be damaged the moment it's powered. Check them first.</div>
+</main>
+</body>
+</html>
