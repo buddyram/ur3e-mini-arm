@@ -1,6 +1,6 @@
-# Mini Arm
+# UR3e Mini Arm
 
-**A 3D-printed, 0.4-scale UR3e that you move by hand.** A magnetic encoder in every joint reads its angle, two
+**A 3D-printed, 0.4-scale copy of the Universal Robots UR3e that you move by hand, to drive a real UR3e.** A magnetic encoder in every joint reads its angle, two
 small WiFi boards stream the angles to your computer, and a set of small apps show the arm moving in 3D, live.
 Next, the same angles will drive a real UR3e and a simulated one in NVIDIA Omniverse (Isaac Sim), with MoveIt
 keeping it out of collisions.
