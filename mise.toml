@@ -44,7 +44,36 @@ usage = '''
 arg "[app]" default="encoder-node" help="folder in apps/"
 flag "--fqbn <fqbn>" default="esp8266:esp8266:nodemcuv2" help="board"
 '''
-run = 'arduino-cli compile --fqbn {{usage.fqbn}} apps/{{usage.app}} && arduino-cli upload --fqbn {{usage.fqbn}} -p "$PORT" apps/{{usage.app}}'
+run = '''
+mise run fw:ota-pass
+arduino-cli compile --fqbn {{usage.fqbn}} apps/{{usage.app}} && arduino-cli upload --fqbn {{usage.fqbn}} -p "$PORT" apps/{{usage.app}}
+'''
+
+[tasks."fw:ota-pass"]
+description = "Make the over-the-air update password (once, kept in apps/receiver/state/ota_pass) and write ota_pass.h"
+hide = true
+run = '''
+mkdir -p apps/receiver/state
+[ -s apps/receiver/state/ota_pass ] || python3 -c "import secrets; print(secrets.token_urlsafe(12))" > apps/receiver/state/ota_pass
+printf '#define OTA_PASS "%s"\n' "$(cat apps/receiver/state/ota_pass)" > apps/encoder-node/ota_pass.h
+'''
+
+[tasks."fw:ota"]
+description = "Update encoder-node over WiFi: every board found, or one IP. Each board needs one USB flash of this version first"
+usage = 'arg "[ip]" help="a single board IP; default: every board heard on the network"'
+run = '''
+set -e
+mise run fw:ota-pass
+arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 --output-dir build/encoder-node apps/encoder-node
+ESPOTA=$(ls ~/Library/Arduino15/packages/esp8266/hardware/esp8266/*/tools/espota.py ~/.arduino15/packages/esp8266/hardware/esp8266/*/tools/espota.py 2>/dev/null | tail -1)
+IPS="{{arg(name='ip', default='')}}"
+[ -n "$IPS" ] || IPS=$(PYTHONPATH=packages/py python3 -m mini_arm.boards | awk '{print $2}')
+[ -n "$IPS" ] || { echo "no boards heard on UDP 47600"; exit 1; }
+for ip in $IPS; do
+  echo "== $ip"
+  python3 "$ESPOTA" -i "$ip" -p 8266 -a "$(cat apps/receiver/state/ota_pass)" -f build/encoder-node/encoder-node.ino.bin
+done
+'''
 
 [tasks."fw:monitor"]
 description = "Show the board's USB serial output (Ctrl-C to stop). Close any browser tab using the port first"
@@ -64,3 +93,17 @@ run = 'python3 apps/receiver/receiver.py --fake'
 [tasks.test]
 description = "Self-checks: packet format round trip"
 run = 'python3 -m mini_arm.protocol'
+
+[tasks."calib:push"]
+description = "Keep a remote machine's calibration (joints.json, arm_calib.json) the same as this one's: copies on every change. e.g. mise run calib:push my-laptop"
+usage = 'arg "<host>" help="ssh host that has ~/projects/ur3e-mini-arm"'
+run = '''
+last=""
+while true; do
+  now=$(stat -f %m apps/receiver/state/joints.json apps/receiver/state/arm_calib.json 2>/dev/null | tr '\n' ' ')
+  if [ "$now" != "$last" ]; then
+    scp -q -o ConnectTimeout=5 apps/receiver/state/joints.json apps/receiver/state/arm_calib.json {{arg(name="host")}}:projects/ur3e-mini-arm/apps/receiver/state/ && { echo "$(date +%T) copied to {{arg(name="host")}}"; last="$now"; }
+  fi
+  sleep 1
+done
+'''

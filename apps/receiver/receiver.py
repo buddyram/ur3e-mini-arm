@@ -52,11 +52,16 @@ def load_joints():
 joints = load_joints()  # "a1b2c3:0" -> "J1"
 
 
+# One socket for both: boards send to the port a hello came from, so hellos go out from the port we listen on.
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+if hasattr(socket, "SO_REUSEPORT"):
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+
+
 def listen():
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    if hasattr(socket, "SO_REUSEPORT"):
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
+    s = sock
     s.bind(("", PORT))
     while True:
         data, (ip, _) = s.recvfrom(512)
@@ -77,6 +82,22 @@ def listen():
             if now - b["since"] >= 1.0:
                 b["rate"], b["count"], b["since"] = b["count"] / (now - b["since"]), 0, now
             b.update(ip=ip, seq=seq, t_ms=t_ms, rssi=rssi, seen=now, channels=ch)
+
+
+def hello():
+    """Ask every board to send straight to this computer (protocol.HELLO), once a second: by broadcast, so boards
+    already sending only to another receiver find this one too, and to each board heard."""
+    s = sock
+    time.sleep(0.5)  # bound by listen()
+    while True:
+        with lock:
+            ips = {b["ip"] for b in boards.values()}
+        for ip in ["255.255.255.255", *ips]:
+            try:
+                s.sendto(protocol.HELLO, (ip, protocol.HELLO_PORT))
+            except OSError:
+                pass
+        time.sleep(protocol.HELLO_EVERY_S)
 
 
 def snapshot():
@@ -188,6 +209,7 @@ def main():
     ap.add_argument("--http", type=int, default=8766, help="page port (default 8766)")
     a = ap.parse_args()
     threading.Thread(target=listen, daemon=True).start()
+    threading.Thread(target=hello, daemon=True).start()
     if a.fake:
         threading.Thread(target=fake_boards, daemon=True).start()
     server = ThreadingHTTPServer(("127.0.0.1", a.http), Handler)

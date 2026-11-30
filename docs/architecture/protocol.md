@@ -1,7 +1,15 @@
 # Leader arm encoder packets (version 1)
 
-Each encoder board sends one UDP packet every 10 ms to port **47600**. By default it broadcasts to its
-local network; building with `TARGET_IP` set at the top of the .ino sends to one laptop instead. All numbers are little-endian.
+Each encoder board sends one UDP packet every 10 ms to port **47600**. All numbers are little-endian.
+
+**Who gets them:** a receiver sends the 4 bytes `LAHI` to a board's port **47601** about once a second. The board
+then sends its packets straight to every receiver that did so in the last 3 s (up to 4), to the IP **and port** the
+hello came from, so two programs on one computer each get every packet. With none, it
+broadcasts to its local network, which is how receivers find a board in the first place. Sending to each receiver
+directly matters: WiFi acknowledges and retries those, and sends them faster; broadcasts get neither, and drop.
+
+**Finding boards:** `LAHI?` (5 bytes) to port 47601, broadcast is fine, gets the answer `LAIS <board hex>` sent back
+to the asking port, without subscribing. `python3 -m mini_arm.boards` does this; `mise run fw:ota` uses it.
 
 ## Header, 18 bytes
 

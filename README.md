@@ -80,7 +80,7 @@ More: [docs/architecture/overview.md](docs/architecture/overview.md) and the dec
 Every joint sits at the UR3e's DH position × 0.4, with the same axes, so one set of joint angles poses both arms.
 Each joint is the same encoder module: a printed housing with an 8 mm flanged bearing, a shaft holding a 5 × 2 mm
 diametric magnet over the AS5600 chip, and an output disc. Seven brackets (A–G) join six modules into the arm.
-Parts, printing and assembly: [hardware/README.md](hardware/README.md).
+Parts and printing: [hardware/README.md](hardware/README.md). Assembly order matters: [docs/setup/04-assembly.md](docs/setup/04-assembly.md).
 
 ## Roadmap
 

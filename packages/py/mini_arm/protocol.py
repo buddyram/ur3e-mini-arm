@@ -9,6 +9,10 @@ import struct
 from dataclasses import dataclass
 
 PORT = 47600
+HELLO_PORT = 47601    # send HELLO here, about once a second, and a board sends its packets straight to you
+HELLO = b"LAHI"
+HELLO_EVERY_S = 1.0
+BUTTON_CH = 0xB0      # entry for the follow button, not an encoder: status bit0 = pressed
 HEADER = struct.Struct("<2sBBIIIbB")  # magic, ver, type, board, seq, t_ms, rssi, n
 ENTRY = struct.Struct("<BBH")         # ch, status, raw
 
@@ -26,6 +30,7 @@ class Packet:
     t_ms: int
     rssi: int               # dBm
     channels: dict          # ch -> (raw 0..4095, status)
+    button: bool | None = None  # follow button on D4 (None: firmware without it)
 
 
 def parse(data: bytes) -> Packet | None:
@@ -35,11 +40,14 @@ def parse(data: bytes) -> Packet | None:
     magic, ver, typ, board, seq, t_ms, rssi, n = HEADER.unpack_from(data)
     if magic != b"LA" or ver != 1 or typ != 1 or len(data) < HEADER.size + n * ENTRY.size:
         return None
-    ch = {}
+    ch, button = {}, None
     for i in range(n):
         c, status, raw = ENTRY.unpack_from(data, HEADER.size + i * ENTRY.size)
-        ch[c] = (raw, status)
-    return Packet(f"{board:06x}", seq, t_ms, rssi, ch)
+        if c == BUTTON_CH:
+            button = bool(status & 1)
+        else:
+            ch[c] = (raw, status)
+    return Packet(f"{board:06x}", seq, t_ms, rssi, ch, button)
 
 
 def build(board: int, seq: int, t_ms: int, rssi: int, channels: dict) -> bytes:

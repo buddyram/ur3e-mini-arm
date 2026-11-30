@@ -6,3 +6,4 @@ __pycache__/
 .DS_Store
 build/
 node_modules/
+apps/encoder-node/ota_pass.h
